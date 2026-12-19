@@ -1,0 +1,44 @@
+name: Android Release
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Build release APK
+        run: |
+          chmod +x ./gradlew 2>/dev/null || true
+          if [ -f ./gradlew ]; then ./gradlew --no-daemon assembleRelease; else
+            curl -sSLo gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
+            unzip -q gradle.zip
+            ./gradle-8.9/bin/gradle --no-daemon assembleRelease
+          fi
+      - name: Upload APK artifact (7 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: supermario-release-v1.0.0
+          path: app/build/outputs/apk/release/*.apk
+          retention-days: 7
+          if-no-files-found: error
+      - name: Attach APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: app/build/outputs/apk/release/*.apk
+          generate_release_notes: true
